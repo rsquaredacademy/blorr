@@ -29,6 +29,12 @@ blr_test_hosmer_lemeshow(model, data = NULL)
 
   a `tibble` or `data.frame`.
 
+## Value
+
+A list with the partition table and the chi-square statistic, degrees of
+freedom and p-value. A response with only one class returns `NA` for the
+statistic, degrees of freedom and p-value, with a message.
+
 ## Details
 
 The degrees of freedom are `g - 2`, where `g` is the number of partition
@@ -38,8 +44,9 @@ three groups the test is not available and the statistic, degrees of
 freedom and p-value are `NA`: with few groups the test is degenerate,
 for example a model with a single binary predictor gives only two groups
 and a p-value close to one, which should not be read as evidence of good
-fit. Weighted models are rejected before the test by the shared model
-guard.
+fit. A response with only one class is undefined and returns `NA` with a
+message. Weighted models are rejected before the test by the shared
+model guard.
 
 ## References
 
