@@ -1,5 +1,10 @@
 # blorr (development version)
 
+## Vignette
+
+- The introduction vignette's models use only predictors known before the
+  marketing call.
+
 ## Supported inputs and precision
 
 - The data-column functions (`blr_segment()`, `blr_segment_dist()`,

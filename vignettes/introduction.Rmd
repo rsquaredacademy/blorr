@@ -104,28 +104,44 @@ predictors only.
 
 ## Stepwise Selection
 
-For the initial/ first cut model, all the independent variables are put into 
-the model. Our goal is to include a limited number of independent variables 
-(5-15) which are all significant, without sacrificing too much on the model 
-performance. The rationale behind not-including too many variables is that the 
-model would be over fitted and would become unstable when tested on the 
-validation sample. The variable reduction is done using forward or backward 
-or stepwise variable selection procedures. We will use `blr_step_aic_both()` 
-to shortlist predictors for our model.
+For the first-cut model, we put every candidate predictor into the model. The
+aim is to keep a limited set of five to fifteen predictors that are all
+significant, without giving up too much model performance. Too many predictors
+tend to overfit the model and make it unstable on a validation sample. We
+reduce the set with stepwise selection, using `blr_step_aic_both()`.
+
+All candidates are measured before the marketing call. We exclude any
+measurement that is known only after the call, because it would not be
+available when the model scores a customer.
 
 ### Model
 
+We fit the first-cut model on the full set of pre-contact predictors:
+
 ```{r mod1}
-model <- glm(y ~ ., data = bank_marketing, family = binomial(link = 'logit'))
+model <- glm(
+  y ~ age + job + marital + education + default + balance + housing +
+    loan + contact + day + month + campaign + pdays + previous + poutcome,
+  data = bank_marketing,
+  family = binomial(link = "logit")
+)
 ```
 
 #### Selection Summary
+
+We ask the stepwise procedure to add or remove one predictor at a time:
 
 ```{r stepwise1}
 blr_step_aic_both(model)
 ```
 
+The search keeps ten predictors: poutcome, month, contact, housing, loan,
+campaign, marital, balance, age and default. It stops when no further addition
+lowers AIC, ending at an AIC of 2730.13.
+
 #### Plot
+
+The plot shows how AIC falls as each predictor enters the model:
 
 ```{r stepwise3, fig.align='center', fig.width=7, fig.height=5}
 model %>%
@@ -133,75 +149,104 @@ model %>%
   plot()
 ```
 
+The largest falls come from poutcome, month and contact; the later terms add
+smaller improvements.
+
 ## Regression Output
 
 ### Model
 
-We can use bivariate analysis and stepwise selection procedure to shortlist 
-predictors and build the model using the `glm()`. The predictors used in the
-below model are for illustration purposes and not necessarily shortlisted 
-from the bivariate analysis and variable selection procedures.
+We can use bivariate analysis and stepwise selection to shortlist predictors
+and build the model with `glm()`. The predictors below are for illustration and
+are not necessarily the ones shortlisted above. They are all known before the
+call, so the model can rank customers ahead of a campaign.
 
 ```{r model}
-model <- glm(y ~  age + duration + previous + housing + default +
-             loan + poutcome + job + marital, data = bank_marketing, 
-             family = binomial(link = 'logit'))
+model <- glm(
+  y ~ age + balance + housing + loan + default + campaign + previous +
+    poutcome,
+  data = bank_marketing,
+  family = binomial(link = "logit")
+)
 ```
 
-Use `blr_regress()` to generate comprehensive regression output. It accepts 
+Use `blr_regress()` to generate comprehensive regression output. It accepts
 either of the following
 
 - model built using `glm()`
-- model formula and data 
+- model formula and data
 
 #### Using Model
 
-Let us look at the output generated from `blr_regress()`:
+We pass the fitted model first:
 
 ```{r reg1}
 blr_regress(model)
 ```
 
-If you want to examine the odds ratio estimates, set `odd_conf_limit` to `TRUE`. 
-The odds ratio estimates are not explicitly computed as we observed considerable 
+Housing, loan, campaign, balance, poutcome other and poutcome success are
+significant at the 5% level; age, default, previous and poutcome failure are
+not. Balance is on its original scale, so its coefficient per unit is close to
+zero even though the effect is significant. The model uses 4,521 observations
+and ten parameters.
+
+If you want to examine the odds ratio estimates, set `odd_conf_limit` to `TRUE`.
+The odds ratio estimates are not explicitly computed as we observed considerable
 increase in computation time when dealing with large data sets.
 
 #### Using Formula
 
-Let us use the model formula and the data set to generate the above results.
+We can pass the same formula and data instead of a fitted model:
 
 ```{r reg2}
-blr_regress(y ~  age + duration + previous + housing + default +
-             loan + poutcome + job + marital, data = bank_marketing)
+blr_regress(y ~ age + balance + housing + loan + default + campaign +
+              previous + poutcome, data = bank_marketing)
 ```
+
+The estimates match the fitted model above; only the data set label changes
+from `bank_marketing` to `data`.
 
 ## Model Fit Statistics
 
-Model fit statistics are available to assess how well the model fits the data 
+Model fit statistics are available to assess how well the model fits the data
 and to compare two different models. The output includes likelihood ratio test,
-AIC, BIC and a host of pseudo r-squared measures. You can read more about 
+AIC, BIC and a host of pseudo r-squared measures. You can read more about
 pseudo r-squared [here](https://stats.oarc.ucla.edu/other/mult-pkg/faq/general/faq-what-are-pseudo-r-squareds/).
 
 #### Single Model
+
+`blr_model_fit_stats()` summarises the fit of one model:
 
 ```{r mfs}
 blr_model_fit_stats(model)
 ```
 
+The likelihood ratio statistic is 380.07 on 10 degrees of freedom, and
+McFadden's R2 is 0.118. AIC is 2856.59 and BIC is 2927.17. These measures
+describe the pre-contact model; a model that also uses information from the
+call will fit better, but it cannot score a customer before the call.
+
 ## Model Validation
 
 ### Confusion Matrix
 
-In the event of deciding a cut-off point on the probability scores of a 
-logistic regression model, a confusion matrix is created corresponding to a 
-particular cut-off. The observations with probability scores above the cut-off 
-score are predicted to be events and those below the cut-off score, as 
-non-events. The confusion matrix, a 2X2 table, then calculates the number of 
-correctly classified and miss-classified observations.
+In the event of deciding a cut-off point on the probability scores of a
+logistic regression model, a confusion matrix is created corresponding to a
+particular cut-off. The observations with probability scores above the cut-off
+score are predicted to be events and those below the cut-off score, as
+non-events. The confusion matrix, a 2 x 2 table, then calculates the number of
+correctly classified and misclassified observations.
+
+At the standard 0.5 cut-off, the matrix classifies each customer as a likely
+subscriber or not:
 
 ```{r val5}
 blr_confusion_matrix(model, cutoff = 0.5)
 ```
+
+The model correctly classifies 89.74% of customers, but sensitivity is only
+17.99%: it finds 93 of the 517 subscribers. Specificity is 99.00%, so it rarely
+flags a non-subscriber as a subscriber.
 
 The validity of a cut-off is measured using sensitivity, specificity and accuracy.
 
@@ -211,16 +256,16 @@ The validity of a cut-off is measured using sensitivity, specificity and accurac
 
 - *True Positive (TP)* : Events correctly classified as events.
 - *True Negative (TN)* : Non-Events correctly classified as non-events.
-- *False Positive (FP)*: Non-events miss-classified as events.
-- *False Negative (FN)*: Events miss-classified as non-events.
+- *False Positive (FP)*: Non-events misclassified as events.
+- *False Negative (FN)*: Events misclassified as non-events.
 
-For a standard logistic model, the higher is the cut-off, the lower will be the 
-sensitivity and the higher would be the specificity. As the cut-off is 
-decreased, sensitivity will go up, as then more events would be captured. Also, 
-specificity will go down, as more non-events would miss-classified as events. 
-Hence a trade-off is done based on the requirements. For example, if we are 
-looking to capture as many events as possible, and we can afford to have 
-miss-classified non-events, then a low cut-off is taken.
+For a standard logistic model, the higher is the cut-off, the lower will be the
+sensitivity and the higher would be the specificity. As the cut-off is
+decreased, sensitivity will go up, as then more events would be captured. Also,
+specificity will go down, as more non-events would be misclassified as events.
+Hence a trade-off is done based on the requirements. For example, if we are
+looking to capture as many events as possible, and we can afford to have
+misclassified non-events, then a low cut-off is taken.
 
 ### Hosmer Lemeshow Test
 
@@ -234,9 +279,16 @@ summarized by the Pearson chi-square statistic, which is then compared to
 chi-square distribution with t degrees of freedom, where t is the number of 
 groups minus 2. Lower values of Goodness-of-fit are preferred.
 
+`blr_test_hosmer_lemeshow()` compares observed and expected events across ten
+risk groups:
+
 ```{r val6}
 blr_test_hosmer_lemeshow(model)
 ```
+
+The chi-square statistic is 17.64 on 8 degrees of freedom (p = 0.024), so the
+test still rejects perfect calibration at the 5% level, though the gap is much
+smaller than for a model that uses information from the call.
 
 ### Gains Table & Lift Chart
 
@@ -246,19 +298,31 @@ percentile. Similar, to rank ordering procedure, the data is in descending
 order of the scores and is then grouped into deciles/percentiles. The 
 cumulative number of observations and events are then computed for each 
 decile/percentile. The lift curve is the created using the cumulative % 
-population as the x-axis and the cumulative percentage of events as the y-axis. 
+population as the x-axis and the cumulative percentage of events as the y-axis.
+
+`blr_gains_table()` sorts customers by predicted probability and reports
+cumulative gains by decile:
 
 ```{r val1}
 blr_gains_table(model)
 ```
 
+The top decile contains 167 subscribers, 32.30% of all subscribers, at a 36.95%
+event rate against an 11.44% overall rate. That is a lift of about 3.2.
+
 #### Lift Chart
+
+The lift chart plots the cumulative share of subscribers captured against the
+cumulative share of customers:
 
 ```{r val7, fig.align='center', fig.width=7, fig.height=5}
 model %>%
 	blr_gains_table() %>%
 	plot()
 ```
+
+The curve rises steeply over the first three deciles and then flattens as the
+remaining customers add few subscribers.
 
 ### ROC Curve
 
@@ -270,11 +334,18 @@ x-axis. Any point on the ROC curve represents a sensitivity X (1-specificity)
 measure corresponding to a cut-off. The area under the ROC curve is used as a 
 validation measure for the model – the bigger the area the better is the model.
 
+The ROC curve plots sensitivity against 1 - specificity for every cut-off:
+
 ```{r val2, fig.align='center', fig.width=7, fig.height=5}
 model %>%
 	blr_gains_table() %>%
   blr_roc_curve()
 ```
+
+The area under the curve is 0.709, so the model separates subscribers from
+non-subscribers better than chance but well below a model that uses information
+from the call. For campaign planning, that is enough to rank customers, though
+not to treat each score as a precise probability.
 
 ### KS Chart
 
@@ -285,11 +356,16 @@ another curve. The maximum distance between the lift curve for events and that
 for non-events is termed as KS. For a good model, KS should be big (>=0.3) and 
 should occur as close to the event rate as possible.
 
+The KS chart puts the event and non-event lift curves on the same axes:
+
 ```{r val3, fig.align='center', fig.width=7, fig.height=5}
 model %>%
 	blr_gains_table() %>%
   blr_ks_chart()
 ```
+
+The maximum gap is 30.49 percentage points (0.305 on the 0-1 scale), reached at
+the second decile, so the model just clears the 0.3 guide.
 
 ### Decile Lift Chart
 
@@ -297,22 +373,33 @@ The decile lift chart displays the lift over the global mean event rate for
 each decile. For a model with good discriminatory power, the top deciles should 
 have an event/conversion rate greater than the global mean.
 
+The decile lift chart compares each decile's event rate with the global mean:
+
 ```{r val9, fig.align='center', fig.width=7, fig.height=5}
 model %>%
   blr_gains_table() %>%
   blr_decile_lift_chart()
 ```
 
+Lift falls steadily from about 3.2 in the top decile to about 0.5 in the
+bottom decile, so the ranking carries real information for the campaign.
+
 ### Capture Rate by Decile
 
-If the model has good discriminatory power, the top deciles should have a higher 
-event/conversion rate compared to the bottom deciles.  
+If the model has good discriminatory power, the top deciles should have a higher
+event/conversion rate compared to the bottom deciles.
+
+The capture rate chart shows how much of the subscriber base each decile
+contains:
 
 ```{r val8, fig.align='center', fig.width=7, fig.height=5}
 model %>%
   blr_gains_table() %>%
   blr_decile_capture_rate()
 ```
+
+The top decile captures 32.30% of subscribers and the top three deciles capture
+56.48%, so a campaign can reach most subscribers with a third of the list.
 
 ### Lorenz Curve
 
@@ -321,9 +408,14 @@ inequality in the distribution of the variable concerned. It is a visual
 representation of inequality used to measure the discriminatory power of the 
 predictive model.
 
+The Lorenz curve compares the model's cumulative gains with a random ranking:
+
 ```{r val4, fig.align='center', fig.width=7, fig.height=5}
 blr_lorenz_curve(model)
 ```
+
+The curve bows away from the diagonal, and the size of the bow matches the
+ranking power seen in the lift and ROC charts.
 
 ## Residual & Influence Diagnostics
 
@@ -331,18 +423,33 @@ blr_lorenz_curve(model)
 
 #### Influence Diagnostics
 
+The influence plot flags observations that pull the fitted model towards them:
+
 ```{r infl, fig.align='center', fig.height=10, fig.width=8}
 blr_plot_diag_influence(model)
 ```
 
+Points outside the guide lines deserve a check before the model is used.
+
 #### Leverage Diagnostics
+
+The leverage plot shows how much room each observation has to move the fitted
+line:
 
 ```{r lev, fig.align='center', fig.height=7, fig.width=7}
 blr_plot_diag_leverage(model)
 ```
 
+A few high-leverage points are expected in a sample of this size.
+
 #### Fitted Values Diagnostics
+
+The fitted values plot compares predicted probabilities with the observed
+outcomes:
 
 ```{r fit, fig.align='center', fig.height=7, fig.width=7}
 blr_plot_diag_fit(model)
 ```
+
+Most customers sit at low predicted probabilities, which is consistent with the
+11.44% event rate.
