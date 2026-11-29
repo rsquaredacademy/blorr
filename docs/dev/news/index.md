@@ -2,6 +2,11 @@
 
 ## blorr (development version)
 
+### Vignette
+
+- The introduction vignette’s models use only predictors known before
+  the marketing call.
+
 ### Supported inputs and precision
 
 - The data-column functions
@@ -65,6 +70,11 @@
   model APIs that need two classes still reject a one-level response.
 
 ### Bug fixes
+
+- [`blr_test_hosmer_lemeshow()`](https://blorr.rsquaredacademy.com/dev/reference/blr_test_hosmer_lemeshow.md)
+  now returns `NA` with a message for a one-class response on every
+  platform; before, Windows returned a near-zero statistic
+  ([\#162](https://github.com/rsquaredacademy/blorr/issues/162)).
 
 - A response with more than two levels is now rejected with an error
   naming the response and the number of levels found.
