@@ -121,7 +121,7 @@ We fit the first-cut model on the full set of pre-contact predictors:
 ```{r mod1}
 model <- glm(
   y ~ age + job + marital + education + default + balance + housing +
-    loan + contact + day + month + campaign + pdays + previous + poutcome,
+    loan + contact + campaign + pdays + previous + poutcome,
   data = bank_marketing,
   family = binomial(link = "logit")
 )
@@ -135,9 +135,9 @@ We ask the stepwise procedure to add or remove one predictor at a time:
 blr_step_aic_both(model)
 ```
 
-The search keeps ten predictors: poutcome, month, contact, housing, loan,
-campaign, marital, balance, age and default. It stops when no further addition
-lowers AIC, ending at an AIC of 2730.13.
+The search keeps nine predictors: poutcome, contact, housing, campaign, loan,
+marital, age, balance and default. It stops when no further addition lowers
+AIC, ending at an AIC of 2784.74.
 
 #### Plot
 
@@ -149,7 +149,7 @@ model %>%
   plot()
 ```
 
-The largest falls come from poutcome, month and contact; the later terms add
+The largest falls come from poutcome, contact and housing; the later terms add
 smaller improvements.
 
 ## Regression Output
